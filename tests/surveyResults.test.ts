@@ -134,3 +134,41 @@ test('model splits average per provider over splits that add up, and by size acr
   });
   expect(shares.sizes.map((item) => [item.label, item.average])).toEqual([['Largest', 6], ['Large', 12], ['Mid-size', 82], ['Small and fast', 0], ['Not sure which', 0]]);
 });
+
+test('filters apply on change, apart from closing the wave', async () => {
+  const { owner, store } = setup();
+  await groupWithWave(owner);
+  const [key] = await store.keys('wave:company-a:');
+  const page = await (await owner(`/company-a/waves/${key.split(':').pop()}`)).text();
+  expect(page).toContain('elements/auto-submit');
+  const filter = page.slice(page.indexOf('<auto-submit>'), page.indexOf('</auto-submit>'));
+  expect(filter).toContain('name="role"');
+  expect(filter).not.toContain('Close wave');
+  expect(page).toContain('Close wave');
+});
+
+test('each office’s results download as a slide set', async () => {
+  const { owner, store } = setup();
+  await groupWithWave(owner);
+  const [key] = await store.keys('wave:company-a:');
+  const waveId = key.split(':').pop()!;
+  for (const answers of [...many(3, { office: 'oslo', role: 'developer', autonomy: 'parallel', wish: 'Synthetic Oslo wish' }), ...many(2, { office: 'bergen', role: 'ux', wish: 'Synthetic Bergen wish' })]) {
+    await store.set(`response:${waveId}:${answers.id}`, { ...answers, version: 2, waveId });
+  }
+  const page = await (await owner(`/company-a/waves/${waveId}`)).text();
+  expect(page).toContain(`href="/company-a/waves/${waveId}/slides/oslo">Oslo (3)</a>`);
+  expect(page).toContain('Stavanger (0)');
+  expect(page).not.toContain(`/slides/stavanger"`);
+  const slides = await owner(`/company-a/waves/${waveId}/slides/oslo`);
+  expect(slides.status).toBe(200);
+  const deck = await slides.text();
+  expect(deck).toContain('<h1>Oslo</h1>');
+  expect(deck).toContain('3 answers');
+  expect(deck).toContain('I run several agents at once: 3 of 3');
+  expect(deck).toContain('Synthetic Oslo wish');
+  expect(deck).not.toContain('Synthetic Bergen wish');
+  expect(deck).not.toContain('Which Variant office do you belong to?');
+  expect(deck).toContain('elements/print-button');
+  expect((await owner(`/company-a/waves/${waveId}/slides/narnia`)).status).toBe(404);
+  expect((await setup().send(`/company-a/waves/${waveId}/slides/oslo`)).headers.get('Location')).toBe('/sign-in');
+});

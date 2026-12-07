@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { Group } from '../domain/groups';
 import { waveSchema } from '../domain/schemas';
-import { surveyFor } from '../domain/survey';
+import { OFFICES, surveyFor } from '../domain/survey';
 import { summarize, toCsv } from '../domain/surveyResults';
 import { countOpened, createWave, defaultWaveName, getWave, listResponses, listWaves, setWaveStatus, upgradeWave, type Wave, type WaveResult } from '../domain/waves';
 import { requireAdmin } from '../framework/auth';
@@ -11,6 +11,7 @@ import { formAction } from '../framework/formAction';
 import { resolveGroup } from '../framework/group';
 import type { Store } from '../store';
 import { ResultsPage } from './results.view';
+import { SlidesPage } from './slides.view';
 import { WavesPage, type WaveRow } from './waves.view';
 
 // The survey's waves in one group, mounted at `/:group/waves`: open, close and reopen them, and their results.
@@ -62,8 +63,23 @@ async function results(c: Context<AppEnv>) {
   const responses = await listResponses(store, wave.id);
   const roles = (c.req.queries('role') ?? []).filter(Boolean);
   const offices = (c.req.queries('office') ?? []).filter(Boolean);
-  const summary = summarize(surveyFor(wave.version), responses, { roles, offices });
-  return c.render(<ResultsPage group={group} wave={wave} roles={roles} offices={offices} opened={await countOpened(store, wave.id)} drafts={responses.filter((response) => !response.submittedAt).length} {...summary} />);
+  const survey = surveyFor(wave.version);
+  const summary = summarize(survey, responses, { roles, offices });
+  const perOffice = asksOffice(wave) ? OFFICES.map((office) => ({ ...office, n: summarize(survey, responses, { offices: [office.value] }).n })) : [];
+  return c.render(<ResultsPage group={group} wave={wave} roles={roles} offices={offices} opened={await countOpened(store, wave.id)} drafts={responses.filter((response) => !response.submittedAt).length} perOffice={perOffice} {...summary} />);
+}
+
+const asksOffice = (wave: Wave) => surveyFor(wave.version).steps.some((step) => step.questions.some((question) => question.name === 'office'));
+
+// One office's results as printable 16:9 slides; 404 for an unknown office or a wave that never asked for one.
+async function slides(c: Context<AppEnv>) {
+  const store = c.get('store');
+  const group = groupOf(c);
+  const wave = await getWave(store, group.slug, c.req.param('id'));
+  const office = OFFICES.find((item) => item.value === c.req.param('office'));
+  if (!wave || !office || !asksOffice(wave)) return c.notFound();
+  const summary = summarize(surveyFor(wave.version), await listResponses(store, wave.id), { offices: [office.value] });
+  return c.render(<SlidesPage group={group} wave={wave} office={office} date={new Date().toISOString().slice(0, 10)} {...summary} />);
 }
 
 async function csv(c: Context<AppEnv>) {
@@ -81,6 +97,7 @@ export const waveRoutes = new Hono<AppEnv>()
   .on(['GET', 'POST'], '/', create)
   .get('/:file{[0-9a-fA-F-]{36}\\.csv}', csv)
   .get('/:id', results)
+  .get('/:id/slides/:office', slides)
   .post('/:id/close', change((store, wave) => setWaveStatus(store, wave, 'closed')))
   .post('/:id/reopen', change((store, wave) => setWaveStatus(store, wave, 'open')))
   .post('/:id/upgrade', change(upgradeWave));

@@ -11,7 +11,7 @@ A short, repeatable, anonymous survey on AI and agentic adoption, beside the int
 - **Steps.** Six short pages, each a real URL that saves on Next/Back (plain form posts; `<autosave-form>` saves as you go). Submit marks the response complete; only submitted responses count.
 - **Pedagogic form.** Behaviourally anchored options tied to a recent time window, not bare 1–5 scales. Every option is a sentence describing a concrete state. After Submit, a mirror shows the respondent's rung on the autonomy ladder and what the next rung looks like.
 - **Customer or own organization.** Step 1 asks who you mainly work for. The context step then asks about "your customer" or "your organization", stored with the response so results never mix the two. Only industry and product-development size, never names.
-- **Results** per wave for admins: distributions per question, filter by one or more offices (v2 waves) and roles; free text listed. CSV export of submitted responses.
+- **Results** per wave for admins: distributions per question, filter by one or more offices (v2 waves) and roles, applied as soon as one is ticked; free text listed. CSV export of submitted responses, and a printable 16:9 slide set per office (v2 waves; Save as PDF from the print dialog). Close/reopen sits apart from the filters.
 - English only. Comparing waves is a later step.
 
 ## Questionnaire (v2)
@@ -44,3 +44,4 @@ As v1, with one required question first in **About you**: which Variant office y
 | `/<group>/waves` | Admin | Waves list, open a new one, the survey link |
 | `/<group>/waves/:id` | Admin | Results, close/reopen |
 | `/<group>/waves/:id.csv` | Admin | CSV of submitted responses |
+| `/<group>/waves/:id/slides/:office` | Admin | One office's results as 16:9 slides, one per printed page |

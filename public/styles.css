@@ -981,12 +981,18 @@
     .guide { page: guide; padding: 0; gap: 28px; zoom: 0.62; }
     .guide-top a { display: none; }
 
-    /* Slides: one per page, edge to edge. */
+    /* Slides: one per page, edge to edge. Each slide names its page: Firefox loses a page name set on the
+       container after the first pages and prints the rest on the default page, with margins and headers.
+       The slide fills whatever page the browser uses, since some print on the chosen paper instead of 16:9. */
     body:has(.slides-page) { background: var(--white); }
-    .slides-page { page: slide; display: block; max-inline-size: none; padding: 0; }
+    .slides-page { display: block; max-inline-size: none; padding: 0; }
     .slides-bar { display: none; }
-    .slide { inline-size: 338.67mm; block-size: 190.5mm; aspect-ratio: auto; border: 0; border-radius: 0; break-after: page; break-inside: avoid; }
+    .slide { page: slide; inline-size: auto; block-size: 100vh; aspect-ratio: auto; border: 0; border-radius: 0; break-after: page; break-inside: avoid; }
     .slide:last-child { break-after: auto; }
+    /* Keep label, bar and count on one row: the narrow-screen layout can match the print viewport. */
+    .slide .results-bars progress { grid-column: auto; grid-row: auto; }
+    /* Firefox prints the inset outline as a dark smear on one side. */
+    .results-bars progress::-moz-progress-bar { box-shadow: none; }
   }
 }
 

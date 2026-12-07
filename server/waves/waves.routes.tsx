@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Group } from '../domain/groups';
 import { waveSchema } from '../domain/schemas';
 import { OFFICES, surveyFor } from '../domain/survey';
-import { summarize, toCsv } from '../domain/surveyResults';
+import { halfDone, summarize, toCsv } from '../domain/surveyResults';
 import { countOpened, createWave, defaultWaveName, getWave, listResponses, listWaves, setWaveStatus, upgradeWave, type Wave, type WaveResult } from '../domain/waves';
 import { requireAdmin } from '../framework/auth';
 import type { AppEnv } from '../framework/env';
@@ -54,7 +54,8 @@ const change = (to: (store: Store, wave: Wave) => Promise<WaveResult>) => formAc
   view: ({ wave: _wave, ...props }) => <WavesPage {...props} />,
 });
 
-// Results: submitted answers only, `?office=` and `?role=` (repeatable) for some offices' and roles'.
+// Results: submitted answers, `?office=` and `?role=` (repeatable) for some offices' and roles', and
+// `?drafts=half` to count answers in progress that are over half done.
 async function results(c: Context<AppEnv>) {
   const store = c.get('store');
   const group = groupOf(c);
@@ -63,12 +64,15 @@ async function results(c: Context<AppEnv>) {
   const responses = await listResponses(store, wave.id);
   const roles = (c.req.queries('role') ?? []).filter(Boolean);
   const offices = (c.req.queries('office') ?? []).filter(Boolean);
+  const inProgress = withDrafts(c);
   const survey = surveyFor(wave.version);
-  const summary = summarize(survey, responses, { roles, offices });
-  const perOffice = asksOffice(wave) ? OFFICES.map((office) => ({ ...office, n: summarize(survey, responses, { offices: [office.value] }).n })) : [];
-  return c.render(<ResultsPage group={group} wave={wave} roles={roles} offices={offices} opened={await countOpened(store, wave.id)} drafts={responses.filter((response) => !response.submittedAt).length} perOffice={perOffice} {...summary} />);
+  const summary = summarize(survey, responses, { roles, offices, inProgress });
+  const perOffice = asksOffice(wave) ? OFFICES.map((office) => ({ ...office, n: summarize(survey, responses, { offices: [office.value], inProgress }).n })) : [];
+  const drafts = responses.filter((response) => !response.submittedAt);
+  return c.render(<ResultsPage group={group} wave={wave} roles={roles} offices={offices} withDrafts={inProgress} opened={await countOpened(store, wave.id)} drafts={drafts.length} halfDone={drafts.filter((response) => halfDone(survey, response)).length} perOffice={perOffice} {...summary} />);
 }
 
+const withDrafts = (c: Context<AppEnv>) => c.req.query('drafts') === 'half';
 const asksOffice = (wave: Wave) => surveyFor(wave.version).steps.some((step) => step.questions.some((question) => question.name === 'office'));
 
 // One office's results as printable 16:9 slides; 404 for an unknown office or a wave that never asked for one.
@@ -78,8 +82,8 @@ async function slides(c: Context<AppEnv>) {
   const wave = await getWave(store, group.slug, c.req.param('id'));
   const office = OFFICES.find((item) => item.value === c.req.param('office'));
   if (!wave || !office || !asksOffice(wave)) return c.notFound();
-  const summary = summarize(surveyFor(wave.version), await listResponses(store, wave.id), { offices: [office.value] });
-  return c.render(<SlidesPage group={group} wave={wave} office={office} date={new Date().toISOString().slice(0, 10)} {...summary} />);
+  const summary = summarize(surveyFor(wave.version), await listResponses(store, wave.id), { offices: [office.value], inProgress: withDrafts(c) });
+  return c.render(<SlidesPage group={group} wave={wave} office={office} withDrafts={withDrafts(c)} date={new Date().toISOString().slice(0, 10)} {...summary} />);
 }
 
 async function csv(c: Context<AppEnv>) {

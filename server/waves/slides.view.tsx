@@ -6,7 +6,7 @@ import { asset } from '../framework/assets';
 import { Layout } from '../shell/Layout';
 import { Bars, percent, Shares } from './results.view';
 
-export type SlidesProps = { group: Group; wave: Wave; office: Option; n: number; sections: Section[]; date: string };
+export type SlidesProps = { group: Group; wave: Wave; office: Option; withDrafts: boolean; n: number; inProgress: number; sections: Section[]; date: string };
 
 // Free text goes on as many slides as it takes, a few answers each, and long answers are cut short.
 const TEXTS_PER_SLIDE = 6;
@@ -80,13 +80,13 @@ function QuestionSlides({ result, subject, eyebrow }: { result: QuestionResult; 
 
 // One office's results in a wave as 16:9 slides: a title slide, then one slide per answered question. Prints one
 // slide per page, so "Save as PDF" in the print dialog gives the deck. The office question itself is left out.
-export function SlidesPage({ group, wave, office, n, sections, date }: SlidesProps) {
+export function SlidesPage({ group, wave, office, withDrafts, n, inProgress, sections, date }: SlidesProps) {
   const base = `/${group.slug}/waves/${wave.id}`;
   return (
     <Layout title={`Slides · ${office.label} · ${wave.name}`} scripts={['elements/print-button.js']}>
       <main class="slides-page">
         <nav class="slides-bar" aria-label="Slides">
-          <a href={`${base}?office=${office.value}`}>{`Back to results`}</a>
+          <a href={`${base}?office=${office.value}${withDrafts ? '&drafts=half' : ''}`}>{`Back to results`}</a>
           <print-button data-title={`Survey - ${group.name} - ${wave.name} - ${office.label}`}>
             <button type="button" class="btn" data-variant="primary">Save as PDF</button>
           </print-button>
@@ -97,7 +97,7 @@ export function SlidesPage({ group, wave, office, n, sections, date }: SlidesPro
           <img src={asset('img/variant-logo-dark.svg')} alt="Variant" width="101" height="24" />
           <h1>{office.label}</h1>
           <p class="slide-lead">{`${wave.name} · AI at work`}</p>
-          <p class="slide-note">{`${group.name} · ${n} ${n === 1 ? 'answer' : 'answers'} · ${date}`}</p>
+          <p class="slide-note">{`${group.name} · ${n} ${n === 1 ? 'answer' : 'answers'}${inProgress ? ` (incl. ${inProgress} in progress)` : ''} · ${date}`}</p>
         </section>
 
         {sections.filter((section) => section.n).map((section) => section.questions

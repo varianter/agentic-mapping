@@ -356,6 +356,14 @@ export const questionFields = (question: Question) => (question.kind === 'matrix
     : [question.name, ...('other' in question && question.other ? [otherField(question)] : [])]);
 export const surveyFields = (survey: Survey) => survey.steps.flatMap((step) => step.questions.flatMap(questionFields));
 
+// How far a response has come: the share of the survey's questions with any answer, from 0 to 1.
+export function answeredShare(survey: Survey, answers: SurveyAnswers) {
+  const questions = survey.steps.flatMap((step) => step.questions);
+  const given = (value: unknown) => (Array.isArray(value) ? value.some((item) => String(item).trim()) : typeof value === 'string' && Boolean(value.trim()));
+  const answered = questions.filter((question) => questionFields(question).some((name) => given(answers[name]))).length;
+  return questions.length ? answered / questions.length : 0;
+}
+
 export const labelOf = (question: Question, value: string) => (question.kind === 'text' || question.kind === 'shares' ? value : question.options.find((item) => item.value === value)?.label ?? value);
 
 // What a step's form posted, merged into the stored answers. Checkboxes send nothing when none are ticked, so a

@@ -1,4 +1,4 @@
-import { groupTotal, otherField, phrase, rowField, SIZES, surveyFields, tierField, type Option, type Question, type Tier, type Step, type Subject, type Survey, type SurveyAnswers } from './survey';
+import { answeredShare, groupTotal, otherField, phrase, rowField, SIZES, surveyFields, tierField, type Option, type Question, type Tier, type Step, type Subject, type Survey, type SurveyAnswers } from './survey';
 import { listItems } from './fields';
 import type { SurveyResponse } from './waves';
 
@@ -72,18 +72,23 @@ const section = (step: Step, responses: SurveyResponse[], subject: Subject, titl
   title, subject, n: responses.length, questions: step.questions.map((question) => result(question, responses, subject)),
 });
 
-// Submitted responses only, optionally some offices' and roles'. Context questions are worded for who they're about.
-// `noOffice` counts those who submitted before the survey asked for an office and haven't added it since.
-export function summarize(survey: Survey, responses: SurveyResponse[], { roles = [], offices = [] }: { roles?: string[]; offices?: string[] } = {}) {
+// A draft counts with `inProgress` once over half the survey's questions are answered.
+export const halfDone = (survey: Survey, response: SurveyResponse) => !response.submittedAt && answeredShare(survey, response.answers) > 0.5;
+
+// Submitted responses, plus drafts over half done with `inProgress`; optionally some offices' and roles'. Context
+// questions are worded for who they're about. `noOffice` counts those included without an office (answered before
+// the survey asked, or not got to it yet); `inProgress` returns how many drafts are included.
+export function summarize(survey: Survey, responses: SurveyResponse[], { roles = [], offices = [], inProgress = false }: { roles?: string[]; offices?: string[]; inProgress?: boolean } = {}) {
   const among = (picked: string[], value: unknown) => !picked.length || picked.includes(String(value));
-  const included = responses.filter((response) => response.submittedAt && among(roles, response.answers.role) && among(offices, response.answers.office));
+  const counted = (response: SurveyResponse) => Boolean(response.submittedAt) || (inProgress && halfDone(survey, response));
+  const included = responses.filter((response) => counted(response) && among(roles, response.answers.role) && among(offices, response.answers.office));
   const about = (subject: Subject) => included.filter((response) => (response.answers.context === 'own' ? 'own' : 'customer') === subject);
   const sections = survey.steps.flatMap((step) => (step.key === 'context'
     ? [section(step, about('customer'), 'customer', 'About customers'), section(step, about('own'), 'own', 'About their own organization')]
     : [section(step, included, 'customer')]));
   const asksOffice = survey.steps.some((step) => step.questions.some((question) => question.name === 'office'));
   const noOffice = asksOffice ? included.filter((response) => !values(response.answers, 'office').length).length : 0;
-  return { n: included.length, noOffice, sections };
+  return { n: included.length, noOffice, inProgress: included.filter((response) => !response.submittedAt).length, sections };
 }
 
 // One row per submitted response, one column per answer, in questionnaire order. Lists are joined with "; ".

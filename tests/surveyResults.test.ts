@@ -172,3 +172,31 @@ test('each office’s results download as a slide set', async () => {
   expect((await owner(`/company-a/waves/${waveId}/slides/narnia`)).status).toBe(404);
   expect((await setup().send(`/company-a/waves/${waveId}/slides/oslo`)).headers.get('Location')).toBe('/sign-in');
 });
+
+test('answers in progress count when asked for, once over half the survey is answered', async () => {
+  const half = { office: 'oslo', role: 'developer', experience: 'x', context: 'customer', frequency: 'x', task_code: 'default', models: ['claude'], model_choice: 'x', tools: ['cursor'], main_tool: 'cursor', autonomy: 'handoff', pays: ['employer'] };
+  const responses = [...many(2, { office: 'oslo', role: 'developer', autonomy: 'parallel' }), response(half, false), response({ office: 'oslo', role: 'ux', autonomy: 'chat', models: [] }, false)];
+  const v2 = (list: SurveyResponse[]) => list.map((item) => ({ ...item, version: 2 }));
+  expect(summarize(SURVEY_V2, v2(responses))).toMatchObject({ n: 2, inProgress: 0 });
+  expect(summarize(SURVEY_V2, v2(responses), { inProgress: true })).toMatchObject({ n: 3, inProgress: 1 });
+  // Exactly half is not over half.
+  const { pays: _pays, ...justHalf } = half;
+  expect(summarize(SURVEY_V2, [response(justHalf, false)], { inProgress: true })).toMatchObject({ n: 0 });
+
+  const { owner, store } = setup();
+  await groupWithWave(owner);
+  const [key] = await store.keys('wave:company-a:');
+  const waveId = key.split(':').pop()!;
+  for (const item of v2(responses)) await store.set(`response:${waveId}:${item.id}`, { ...item, waveId });
+  const page = await (await owner(`/company-a/waves/${waveId}`)).text();
+  expect(page).toContain('2 answers');
+  expect(page).toContain('2 in progress, not counted');
+  expect(page).toContain('Include those over half done (1)');
+  const withDrafts = await (await owner(`/company-a/waves/${waveId}?drafts=half`)).text();
+  expect(withDrafts).toContain('3 answers');
+  expect(withDrafts).toContain('incl. 1 in progress over half done · 1 in progress, not counted');
+  expect(withDrafts).toMatch(/value="half" checked/);
+  expect(withDrafts).toContain(`/slides/oslo?drafts=half">Oslo (3)</a>`);
+  const deck = await (await owner(`/company-a/waves/${waveId}/slides/oslo?drafts=half`)).text();
+  expect(deck).toContain('3 answers (incl. 1 in progress)');
+});

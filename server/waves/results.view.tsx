@@ -6,7 +6,7 @@ import { asset } from '../framework/assets';
 import { Layout } from '../shell/Layout';
 
 // `perOffice`: submitted answers per office, for the slide set links (empty for waves that never asked).
-export type ResultsProps = { group: Group; wave: Wave; roles: string[]; offices: string[]; n: number; noOffice: number; opened: number; drafts: number; sections: Section[]; perOffice: (Option & { n: number })[] };
+export type ResultsProps = { group: Group; wave: Wave; roles: string[]; offices: string[]; withDrafts: boolean; n: number; noOffice: number; inProgress: number; opened: number; drafts: number; halfDone: number; sections: Section[]; perOffice: (Option & { n: number })[] };
 
 export const percent = (count: number, of: number) => (of ? Math.round((count / of) * 100) : 0);
 
@@ -116,18 +116,20 @@ function Filter({ legend, name, options, picked }: { legend: string; name: strin
 
 // A wave's results for interviewers: submitted answers only, filterable by offices (from v2) and roles.
 // The filters apply as soon as one is ticked (<auto-submit>); closing the wave sits apart, by its status.
-export function ResultsPage({ group, wave, roles, offices, n, noOffice, opened, drafts, sections, perOffice }: ResultsProps) {
+export function ResultsPage({ group, wave, roles, offices, withDrafts, n, noOffice, inProgress, opened, drafts, halfDone, sections, perOffice }: ResultsProps) {
   const base = `/${group.slug}/waves/${wave.id}`;
   const asksOffice = surveyFor(wave.version).steps.some((step) => step.questions.some((question) => question.name === 'office'));
   const from = [labels(OFFICES, offices), labels(ROLES, roles)].filter(Boolean).join(' · ');
   const open = wave.status === 'open';
+  const left = drafts - inProgress;
+  const draftNote = [inProgress && `incl. ${inProgress} in progress over half done`, left && `${left} in progress, not counted`].filter(Boolean).join(' · ');
   return (
     <Layout title={`Results · ${wave.name}`} scripts={['elements/auto-submit.js']}>
       <main class="groups-page results-page">
         <header class="groups-head">
           <img src={asset('img/variant-logo-dark.svg')} alt="Variant" width="101" height="24" />
           <h1>{wave.name} <span class="pill" data-variant={wave.status}>{open ? 'Open' : 'Closed'}</span></h1>
-          <p id="results-count">{`${group.name}: ${n} ${n === 1 ? 'answer' : 'answers'}${from ? ` from ${from}` : ''}${noOffice ? ` · ${noOffice} without an office` : ''}${drafts ? ` · ${drafts} in progress, not counted` : ''}${from ? '' : ` · ${opened} opened the survey`}.`}</p>
+          <p id="results-count">{`${group.name}: ${n} ${n === 1 ? 'answer' : 'answers'}${from ? ` from ${from}` : ''}${noOffice ? ` · ${noOffice} without an office` : ''}${draftNote ? ` · ${draftNote}` : ''}${from ? '' : ` · ${opened} opened the survey`}.`}</p>
         </header>
 
         <form method="post" action={`${base}/${open ? 'close' : 'reopen'}`} class="results-status">
@@ -140,6 +142,10 @@ export function ResultsPage({ group, wave, roles, offices, n, noOffice, opened, 
             <form method="get" action={base} class="results-filter">
               {asksOffice && <Filter legend="Office" name="office" options={OFFICES} picked={offices} />}
               <Filter legend="Role" name="role" options={ROLES} picked={roles} />
+              <fieldset>
+                <legend class="lbl">In progress</legend>
+                <label class="chip"><input type="checkbox" name="drafts" value="half" checked={withDrafts} /><span>{`Include those over half done (${halfDone})`}</span></label>
+              </fieldset>
               <button type="submit" class="btn results-filter-submit" data-variant="small">Filter</button>
             </form>
           </auto-submit>
@@ -151,7 +157,7 @@ export function ResultsPage({ group, wave, roles, offices, n, noOffice, opened, 
                 <ul>
                   {perOffice.map((office) => (
                     <li>{office.n
-                      ? <a href={`${base}/slides/${office.value}`}>{`${office.label} (${office.n})`}</a>
+                      ? <a href={`${base}/slides/${office.value}${withDrafts ? '?drafts=half' : ''}`}>{`${office.label} (${office.n})`}</a>
                       : <span class="hint">{`${office.label} (0)`}</span>}</li>
                   ))}
                 </ul>

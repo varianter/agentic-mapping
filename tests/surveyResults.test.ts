@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { unzipSync } from 'fflate';
 import { SURVEY_V1, SURVEY_V2 } from '../server/domain/survey';
 import { summarize } from '../server/domain/surveyResults';
 import type { SurveyResponse } from '../server/domain/waves';
@@ -175,7 +176,29 @@ test('each office’s results download as a slide set', async () => {
   expect(deck).toContain('Synthetic Oslo wish');
   expect(deck).not.toContain('Synthetic Bergen wish');
   expect(deck).not.toContain('Which Variant office do you belong to?');
-  expect(deck).toContain('elements/print-button');
+  expect(deck).toContain('elements/pdf-download');
+  expect(deck).toContain(`href="/company-a/waves/${waveId}/slides/oslo.pdf" download="">Save as PDF</a>`);
+  expect(page).toContain(`href="/company-a/waves/${waveId}/slides.zip" download="">Download all offices (PDF, zip)</a>`);
+
+  const pdf = await owner(`/company-a/waves/${waveId}/slides/oslo.pdf`);
+  expect(pdf.status).toBe(200);
+  expect(pdf.headers.get('Content-Type')).toBe('application/pdf');
+  expect(pdf.headers.get('Content-Disposition')).toContain(`attachment; filename*=UTF-8''Survey%20-%20`);
+  const bytes = new Uint8Array(await pdf.arrayBuffer());
+  expect(new TextDecoder().decode(bytes.subarray(0, 5))).toBe('%PDF-');
+  // A title slide plus at least the autonomy and wish slides, one page each.
+  expect((new TextDecoder('latin1').decode(bytes).match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThan(2);
+  expect((await owner(`/company-a/waves/${waveId}/slides/narnia.pdf`)).status).toBe(404);
+
+  const zip = await owner(`/company-a/waves/${waveId}/slides.zip`);
+  expect(zip.status).toBe(200);
+  expect(zip.headers.get('Content-Type')).toBe('application/zip');
+  const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+  expect(Object.keys(files).toSorted()).toEqual(['Bergen', 'Oslo'].map((office) => expect.stringMatching(new RegExp(` - ${office}\\.pdf$`))));
+  for (const file of Object.values(files)) expect(new TextDecoder().decode(file.subarray(0, 5))).toBe('%PDF-');
+  expect((await setup().send(`/company-a/waves/${waveId}/slides.zip`)).headers.get('Location')).toBe('/sign-in');
+  expect((await setup().send(`/company-a/waves/${waveId}/slides/oslo.pdf`)).headers.get('Location')).toBe('/sign-in');
+
   expect((await owner(`/company-a/waves/${waveId}/slides/narnia`)).status).toBe(404);
   expect((await setup().send(`/company-a/waves/${waveId}/slides/oslo`)).headers.get('Location')).toBe('/sign-in');
 });

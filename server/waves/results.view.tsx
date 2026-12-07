@@ -162,6 +162,7 @@ export function ResultsPage({ group, wave, roles, offices, withDrafts, n, noOffi
                       : <span class="hint">{`${office.label} (0)`}</span>}</li>
                   ))}
                 </ul>
+                {perOffice.some((office) => office.n) && <a class="btn" data-variant="small" href={`${base}/slides.zip${withDrafts ? '?drafts=half' : ''}`} download>Download all offices (PDF, zip)</a>}
               </nav>
             )}
           </div>

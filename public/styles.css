@@ -999,4 +999,5 @@
 /* Script-only controls stay hidden until their element upgrades. */
 @layer components {
   print-button:not([data-ready]) { display: none; }
+  pdf-download a[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 }

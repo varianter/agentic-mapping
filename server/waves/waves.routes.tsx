@@ -1,15 +1,17 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { Group } from '../domain/groups';
-import { waveSchema } from '../domain/schemas';
-import { OFFICES, surveyFor } from '../domain/survey';
+import { guessOffice, officeOf } from '../domain/offices';
+import { officeSchema, waveSchema } from '../domain/schemas';
+import { answeredShare, OFFICES, surveyFor } from '../domain/survey';
 import { halfDone, summarize, toCsv } from '../domain/surveyResults';
-import { countOpened, createWave, defaultWaveName, getWave, listResponses, listWaves, setWaveStatus, upgradeWave, type Wave, type WaveResult } from '../domain/waves';
+import { countOpened, createWave, defaultWaveName, getResponse, getWave, listResponses, listWaves, setOffice, setWaveStatus, upgradeWave, type Wave, type WaveResult } from '../domain/waves';
 import { requireAdmin } from '../framework/auth';
 import type { AppEnv } from '../framework/env';
 import { formAction } from '../framework/formAction';
 import { resolveGroup } from '../framework/group';
 import type { Store } from '../store';
+import { OfficesPage, type OfficeRow } from './offices.view';
 import { ResultsPage } from './results.view';
 import { SlidesPage } from './slides.view';
 import { WavesPage, type WaveRow } from './waves.view';
@@ -86,6 +88,41 @@ async function slides(c: Context<AppEnv>) {
   return c.render(<SlidesPage group={group} wave={wave} office={office} withDrafts={withDrafts(c)} date={new Date().toISOString().slice(0, 10)} {...summary} />);
 }
 
+// Answers without an office, each with a best guess for the admin to confirm or change; 404 for a wave that never asked.
+const officeWave = async (c: Context<AppEnv>) => {
+  const wave = await getWave(c.get('store'), groupOf(c).slug, c.req.param('id'));
+  return wave && asksOffice(wave) ? wave : null;
+};
+
+async function officeRows(store: Store, wave: Wave): Promise<OfficeRow[]> {
+  const responses = await listResponses(store, wave.id);
+  const survey = surveyFor(wave.version);
+  return responses.filter((response) => !officeOf(response)).map((response) => ({
+    response, guess: guessOffice(response, responses), done: Math.round(answeredShare(survey, response.answers) * 100),
+  }));
+}
+
+async function officesPage(c: Context<AppEnv>) {
+  const wave = await officeWave(c);
+  if (!wave) return c.notFound();
+  return c.render(<OfficesPage group={groupOf(c)} wave={wave} rows={await officeRows(c.get('store'), wave)} form={{ values: {}, fieldErrors: {}, saved: false }} />);
+}
+
+const assignOffice = formAction({
+  schema: officeSchema,
+  loader: async (c) => {
+    const wave = await officeWave(c);
+    const response = wave && await getResponse(c.get('store'), wave.id, c.req.param('response'));
+    return wave && response ? { group: groupOf(c), wave, response } : c.notFound();
+  },
+  page: async (c, { wave }) => ({ rows: await officeRows(c.get('store'), wave) }),
+  onSubmit: async (c, { office, revision }, { group, wave, response }) => {
+    const saved = await setOffice(c.get('store'), response, office, revision);
+    return saved.ok ? { redirect: `/${group.slug}/waves/${wave.id}/offices` } : { formError: 'This answer changed since the page was loaded. Check it again and save.', status: 409 };
+  },
+  view: OfficesPage,
+});
+
 async function csv(c: Context<AppEnv>) {
   const store = c.get('store');
   const group = groupOf(c);
@@ -102,6 +139,8 @@ export const waveRoutes = new Hono<AppEnv>()
   .get('/:file{[0-9a-fA-F-]{36}\\.csv}', csv)
   .get('/:id', results)
   .get('/:id/slides/:office', slides)
+  .get('/:id/offices', officesPage)
+  .post('/:id/offices/:response', assignOffice)
   .post('/:id/close', change((store, wave) => setWaveStatus(store, wave, 'closed')))
   .post('/:id/reopen', change((store, wave) => setWaveStatus(store, wave, 'open')))
   .post('/:id/upgrade', change(upgradeWave));

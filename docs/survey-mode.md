@@ -16,7 +16,7 @@ A short, repeatable, anonymous survey on AI and agentic adoption, beside the int
 
 ## Questionnaire (v2)
 
-As v1, with one required question first in **About you**: which Variant office you belong to (Oslo, Bergen, Trondheim, Stavanger, Stockholm, Göteborg, Linköping, or Group for the Variant Group). It makes offices comparable, such as industries per office. v1 waves keep v1. A v1 wave moves to v2 with **Move to v2: ask your office** on the waves page (v2 declares it only adds to v1, so no answer is lost); anyone who already submitted sees the new question asked for on their summary page, and answering it keeps them submitted.
+As v1, with one required question first in **About you**: which Variant office you belong to (Oslo, Bergen, Trondheim, Stavanger, Stockholm, Göteborg, Linköping, or Group for the Variant Group). It makes offices comparable, such as industries per office. v1 waves keep v1. A v1 wave moves to v2 with **Move to v2: ask your office** on the waves page (v2 declares it only adds to v1, so no answer is lost); anyone who already submitted sees the new question asked for on their summary page, and answering it keeps them submitted. For answers still without an office, **Set missing offices** on the results page lists each one (role, who they work for, anything written in their own words, when it was started) with a best guess picked in advance: a free-text answer naming exactly one office, else the office most of the five answers started nearest in time belong to (more than half, or no guess). The admin confirms or changes it and saves, one answer at a time; the guess itself is never stored.
 
 ## Questionnaire (v1)
 
@@ -45,3 +45,4 @@ As v1, with one required question first in **About you**: which Variant office y
 | `/<group>/waves/:id` | Admin | Results (`?office=`, `?role=`, `?drafts=half`), close/reopen |
 | `/<group>/waves/:id.csv` | Admin | CSV of submitted responses |
 | `/<group>/waves/:id/slides/:office` | Admin | One office's results as 16:9 slides, one per printed page |
+| `/<group>/waves/:id/offices` | Admin | Answers without an office, with a best guess; POST `/offices/:response` sets one |

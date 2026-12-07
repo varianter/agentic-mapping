@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { INTERVIEWER_TEXT_FIELDS, RESPONDENT_FIELDS } from './fields';
-import { otherField, rowField, tierField, type Step } from './survey';
+import { OFFICES, otherField, rowField, tierField, type Step } from './survey';
 
 // Form bodies, built from the field tables. Strict: an unknown field is a tampered form, never stored.
 const text = z.string().max(100_000).optional();
@@ -48,6 +48,9 @@ export const surveyStepSchema = (step: Step) => z.strictObject({
     return [[question.name, question.kind === 'multi' ? choices(values) : choice(values)], ...(question.other ? [[otherField(question), other] as [string, z.ZodType]] : [])];
   })),
 }).transform(({ revision, wave, ...answers }) => ({ revision, wave, answers: defined(answers as Record<string, string | string[] | undefined>) }));
+
+// An admin's pick of office for an answer that has none.
+export const officeSchema = z.strictObject({ revision: revision.pipe(z.number().positive()), office: z.enum(OFFICES.map((item) => item.value) as [string, ...string[]]) });
 
 // Waves: a name; the questionnaire version is always the latest.
 export const waveSchema = z.strictObject({ name: z.string().max(200) });

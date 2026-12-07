@@ -836,6 +836,10 @@
   auto-submit { display: block; }
   auto-submit[data-ready] .results-filter-submit { display: none; }
   .results-downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+  .office-pick {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+    & .hint { flex: 1 1 16rem; margin: 0; }
+  }
   .results-slides {
     display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
     & ul { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 15px; }

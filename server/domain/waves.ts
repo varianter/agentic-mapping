@@ -72,6 +72,18 @@ export async function upgradeWave(store: Store, wave: Wave): Promise<WaveResult>
   return { ok: true, wave: updated };
 }
 
+export const getResponse = async (store: Store, waveId: string, id: unknown): Promise<SurveyResponse | null> => (validId(id) ? store.get(`response:${waveId}:${id}`) : null);
+
+// An admin sets the office on an answer given before the survey asked for it, open wave or closed. Checks the
+// revision the page was rendered with, like every save; the answer stays submitted or in progress as it was.
+export async function setOffice(store: Store, response: SurveyResponse, office: string, revision: number): Promise<{ ok: true; response: SurveyResponse } | { ok: false; reason: 'conflict' }> {
+  const stored: SurveyResponse | null = await store.get(`response:${response.waveId}:${response.id}`);
+  if (!stored || stored.revision !== revision) return { ok: false, reason: 'conflict' };
+  const updated: SurveyResponse = { ...stored, answers: { ...stored.answers, office }, updatedAt: Date.now(), revision: stored.revision + 1 };
+  await store.set(`response:${stored.waveId}:${stored.id}`, updated);
+  return { ok: true, response: updated };
+}
+
 export async function listResponses(store: Store, waveId: string): Promise<SurveyResponse[]> {
   const responses: (SurveyResponse | null)[] = await Promise.all((await store.keys(`response:${waveId}:`)).map((key) => store.get(key)));
   return responses.filter((response): response is SurveyResponse => Boolean(response)).toSorted((a, b) => a.createdAt - b.createdAt);

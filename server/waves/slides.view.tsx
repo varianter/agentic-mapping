@@ -96,7 +96,7 @@ export function SlidesPage({ group, wave, office, withDrafts, n, inProgress, sec
         <section class="slide slide-title" aria-label="Title">
           <img src={asset('img/variant-logo-dark.svg')} alt="Variant" width="101" height="24" />
           <h1>{office.label}</h1>
-          <p class="slide-lead">{`${wave.name} · AI at work`}</p>
+          <p class="slide-lead">{`${wave.name} · State of AI`}</p>
           <p class="slide-note">{`${group.name} · ${n} ${n === 1 ? 'answer' : 'answers'}${inProgress ? ` (incl. ${inProgress} in progress)` : ''} · ${date}`}</p>
         </section>
 

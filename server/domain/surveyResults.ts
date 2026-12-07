@@ -92,7 +92,8 @@ export function summarize(survey: Survey, responses: SurveyResponse[], { roles =
 }
 
 // One row per submitted response, one column per answer, in questionnaire order. Lists are joined with "; ".
-export function toCsv(survey: Survey, responses: SurveyResponse[]) {
+// With `inProgress`, drafts over half done are rows too, as in the results; their `submitted` cell is empty.
+export function toCsv(survey: Survey, responses: SurveyResponse[], { inProgress = false } = {}) {
   const fields = surveyFields(survey);
   const lists = new Set(survey.steps.flatMap((step) => step.questions).flatMap((question) => (question.kind === 'multi' && question.other === 'list' ? [otherField(question)] : [])));
   const cell = (value: unknown) => {
@@ -101,8 +102,8 @@ export function toCsv(survey: Survey, responses: SurveyResponse[]) {
     const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
     return /[",\n\r;]/.test(safe) || safe !== text ? `"${safe.replaceAll('"', '""')}"` : safe;
   };
-  const rows = responses.filter((response) => response.submittedAt).map((response) => [
-    response.version, new Date(response.submittedAt!).toISOString().slice(0, 10), ...fields.map((name) => (lists.has(name) ? listItems(String(response.answers[name] ?? '')) : response.answers[name])),
+  const rows = responses.filter((response) => response.submittedAt || (inProgress && halfDone(survey, response))).map((response) => [
+    response.version, response.submittedAt ? new Date(response.submittedAt).toISOString().slice(0, 10) : '', ...fields.map((name) => (lists.has(name) ? listItems(String(response.answers[name] ?? '')) : response.answers[name])),
   ].map(cell).join(','));
   return [['version', 'submitted', ...fields].join(','), ...rows].join('\r\n') + '\r\n';
 }

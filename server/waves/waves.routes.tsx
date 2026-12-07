@@ -130,7 +130,7 @@ async function csv(c: Context<AppEnv>) {
   if (!wave) return c.notFound();
   c.header('Content-Type', 'text/csv; charset=utf-8');
   c.header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`Survey - ${group.name} - ${wave.name}.csv`)}`);
-  return c.body(toCsv(surveyFor(wave.version), await listResponses(store, wave.id)));
+  return c.body(toCsv(surveyFor(wave.version), await listResponses(store, wave.id), { inProgress: withDrafts(c) }));
 }
 
 export const waveRoutes = new Hono<AppEnv>()

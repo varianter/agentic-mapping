@@ -151,7 +151,7 @@ export function ResultsPage({ group, wave, roles, offices, withDrafts, n, noOffi
           </auto-submit>
           <div class="results-downloads">
             {asksOffice && <a class="btn" data-variant="small" href={`${base}/offices`} id="offices-link">Set missing offices</a>}
-            <a class="btn" data-variant="small" href={`${base}.csv`} download>Download CSV</a>
+            <a class="btn" data-variant="small" href={`${base}.csv${withDrafts ? '?drafts=half' : ''}`} download>Download CSV</a>
             {perOffice.length > 0 && (
               <nav class="results-slides" aria-labelledby="results-slides-label">
                 <span class="lbl" id="results-slides-label">Slides per office</span>

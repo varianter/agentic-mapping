@@ -107,6 +107,13 @@ test('the CSV has one row per submitted response, one column per answer, and is 
   expect(lines[1]).toContain('"claude; gpt"');
   expect(lines[1]).toContain('"Aider; Zed"');
   expect(lines[1]).toContain(`"'=HYPERLINK(""x""), with ""quotes"""`);
+  // With drafts over half done included on the results page, the CSV link and file include them too.
+  await store.set(`response:${waveId}:c`, { ...response({ office: 'oslo', role: 'ux', experience: 'lt3', context: 'own', frequency: 'daily', models: ['gpt'], model_choice: 'me', tools: ['cursor'], main_tool: 'cursor', autonomy: 'chat', pays: ['employer'], time_saved: 'some', blocker: 'none' }, false), waveId });
+  expect(await (await owner(`/company-a/waves/${waveId}?drafts=half`)).text()).toContain(`href="/company-a/waves/${waveId}.csv?drafts=half"`);
+  expect((await (await owner(`/company-a/waves/${waveId}.csv`)).text()).trimEnd().split('\r\n')).toHaveLength(2);
+  const withDrafts = (await (await owner(`/company-a/waves/${waveId}.csv?drafts=half`)).text()).trimEnd().split('\r\n');
+  expect(withDrafts).toHaveLength(3);
+  expect(withDrafts[2]).toStartWith('1,,oslo,ux,');
 });
 
 test('other tools are counted per item, once per person, ignoring case', () => {

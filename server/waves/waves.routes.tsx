@@ -13,8 +13,6 @@ import { resolveGroup } from '../framework/group';
 import type { Store } from '../store';
 import { OfficesPage, type OfficeRow } from './offices.view';
 import { ResultsPage } from './results.view';
-import { zipSync } from 'fflate';
-import { slidesPdf } from './slides.pdf';
 import { SlidesPage, type SlidesProps } from './slides.view';
 import { WavesPage, type WaveRow } from './waves.view';
 
@@ -104,18 +102,25 @@ async function slides(c: Context<AppEnv>) {
   return deck ? c.render(<SlidesPage {...deck} />) : c.notFound();
 }
 
+// PDFs are drawn by PDFKit, loaded on first use: if it can't load where the app runs, only the PDF downloads fail
+// (and the slides page falls back to printing), never the whole app.
+const pdf = () => import('./slides.pdf');
+
 // The same slides as a PDF drawn on the server, downloaded instead of printed.
 async function slidesFile(c: Context<AppEnv>) {
   const [deck] = (await slideDecks(c, officeParam(c))) ?? [];
   if (!deck) return c.notFound();
+  const { slidesPdf } = await pdf();
+  const file = await slidesPdf(deck);
   attachment(c, 'application/pdf', `${deckName(deck)}.pdf`);
-  return c.body(await slidesPdf(deck));
+  return c.body(file);
 }
 
 // Every office with answers in one download: a zip with one PDF per office.
 async function allSlides(c: Context<AppEnv>) {
   const decks = (await slideDecks(c, OFFICES))?.filter((deck) => deck.n);
   if (!decks?.length) return c.notFound();
+  const [{ slidesPdf }, { zipSync }] = await Promise.all([pdf(), import('fflate')]);
   const files = Object.fromEntries(await Promise.all(decks.map(async (deck) => [`${deckName(deck)}.pdf`, [await slidesPdf(deck), { level: 0 }] as const])));
   attachment(c, 'application/zip', `${deckName({ ...decks[0], office: { value: 'all', label: 'Offices' } })}.zip`);
   return c.body(zipSync(files));

@@ -18,6 +18,19 @@ const COLOR = { yellow: '#FFD42F', ink: '#282828', white: '#FFFFFF', paper: '#F2
 const REGULAR = 'Helvetica';
 const BOLD = 'Helvetica-Bold';
 
+// Never called. Vercel's file tracer resolves packages with the browser conditions, while Bun loads their `node`
+// builds, so those files would be missing from the deployed function and every request would fail to start. Literal
+// imports of the node builds make the tracer bundle them. Keep in step with the packages' `exports`/`imports` on upgrades.
+export const vercelTraceHints = () => [
+  import('../../node_modules/pdfkit/js/pdfkit.node.mjs'),
+  import('../../node_modules/fontkit/dist/node/index.js'),
+  import('../../node_modules/png-js/lib/png-js.js'),
+  import('../../node_modules/unicode-trie/lib/zlib/node.js'),
+  import('../../node_modules/unicode-properties/binaryTrie.node.js'),
+  import('../../node_modules/brotli/dec/dictionary-data.js'),
+  import('../../node_modules/fflate/esm/index.mjs'),
+];
+
 type Doc = InstanceType<typeof PDFDocument>;
 type Bar = { label: string; value: number; max: number; count: string };
 
